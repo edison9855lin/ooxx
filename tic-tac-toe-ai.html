@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>圈圈叉叉 AI 對戰</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f2f5;
+            color: #333;
+        }
+
+        #game-container {
+            text-align: center;
+            background-color: white;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            margin-top: 0;
+            color: #4a4a4a;
+        }
+
+        #board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 10px;
+            margin: 20px auto;
+        }
+
+        .cell {
+            width: 100px;
+            height: 100px;
+            background-color: #e8e8e8;
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .cell:hover {
+            background-color: #dcdcdc;
+        }
+
+        .cell.x {
+            color: #ff5c5c; /* 紅色 */
+        }
+
+        .cell.o {
+            color: #4a90e2; /* 藍色 */
+        }
+
+        #status {
+            font-size: 1.5rem;
+            margin-top: 20px;
+            height: 30px;
+        }
+
+        #restart-button {
+            margin-top: 20px;
+            padding: 12px 25px;
+            font-size: 1rem;
+            cursor: pointer;
+            border: none;
+            background-color: #4a90e2;
+            color: white;
+            border-radius: 8px;
+            transition: background-color 0.3s ease;
+        }
+
+        #restart-button:hover {
+            background-color: #357abd;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <h1>圈圈叉叉 AI 對戰</h1>
+    <div id="board"></div>
+    <div id="status">輪到你了 (X)</div>
+    <button id="restart-button">重新開始</button>
+</div>
+
+<script>
+    const boardElement = document.getElementById('board');
+    const statusElement = document.getElementById('status');
+    const restartButton = document.getElementById('restart-button');
+
+    const PLAYER_X = 'X';
+    const PLAYER_O = 'O'; // AI
+    let currentPlayer;
+    let boardState;
+    let isGameActive;
+
+    const winningCombinations = [
+        [0, 1, 2], [3, 4, 5], [6, 7, 8], // 橫排
+        [0, 3, 6], [1, 4, 7], [2, 5, 8], // 直排
+        [0, 4, 8], [2, 4, 6]  // 斜線
+    ];
+
+    function startGame() {
+        boardState = Array(9).fill(null);
+        currentPlayer = PLAYER_X;
+        isGameActive = true;
+        statusElement.textContent = `輪到你了 (${PLAYER_X})`;
+        
+        boardElement.innerHTML = '';
+        for (let i = 0; i < 9; i++) {
+            const cell = document.createElement('div');
+            cell.classList.add('cell');
+            cell.dataset.index = i;
+            cell.addEventListener('click', handleCellClick);
+            boardElement.appendChild(cell);
+        }
+    }
+
+    function handleCellClick(event) {
+        const clickedCellIndex = event.target.dataset.index;
+
+        if (!isGameActive || boardState[clickedCellIndex] || currentPlayer !== PLAYER_X) {
+            return;
+        }
+
+        updateCell(clickedCellIndex, PLAYER_X);
+        if (checkWin(PLAYER_X)) {
+            endGame(false);
+            return;
+        }
+        if (boardState.every(cell => cell)) {
+            endGame(true);
+            return;
+        }
+
+        currentPlayer = PLAYER_O;
+        statusElement.textContent = `AI 正在思考... (${PLAYER_O})`;
+        setTimeout(aiMove, 500); // 延遲一下，讓 AI 看起來像在思考
+    }
+
+    function aiMove() {
+        if (!isGameActive) return;
+
+        // 1. 檢查 AI 能否獲勝
+        let move = findBestMove(PLAYER_O);
+        // 2. 檢查玩家能否獲勝並阻擋
+        if (move === null) {
+            move = findBestMove(PLAYER_X);
+        }
+        // 3. 隨機選擇
+        if (move === null) {
+            const emptyCells = boardState.map((val, idx) => val === null ? idx : null).filter(val => val !== null);
+            move = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+        }
+
+        updateCell(move, PLAYER_O);
+
+        if (checkWin(PLAYER_O)) {
+            endGame(false);
+            return;
+        }
+        if (boardState.every(cell => cell)) {
+            endGame(true);
+            return;
+        }
+
+        currentPlayer = PLAYER_X;
+        statusElement.textContent = `輪到你了 (${PLAYER_X})`;
+    }
+
+    function findBestMove(player) {
+        for (const combination of winningCombinations) {
+            const [a, b, c] = combination;
+            if (boardState[a] === player && boardState[b] === player && boardState[c] === null) return c;
+            if (boardState[a] === player && boardState[c] === player && boardState[b] === null) return b;
+            if (boardState[b] === player && boardState[c] === player && boardState[a] === null) return a;
+        }
+        return null;
+    }
+
+    function updateCell(index, player) {
+        boardState[index] = player;
+        const cell = boardElement.children[index];
+        cell.textContent = player;
+        cell.classList.add(player.toLowerCase());
+    }
+
+    function checkWin(player) {
+        return winningCombinations.some(combination => {
+            return combination.every(index => boardState[index] === player);
+        });
+    }
+
+    function endGame(isDraw) {
+        isGameActive = false;
+        if (isDraw) {
+            statusElement.textContent = '平手！';
+        } else {
+            statusElement.textContent = `${currentPlayer === PLAYER_X ? '你' : 'AI'} 贏了！`;
+        }
+    }
+
+    restartButton.addEventListener('click', startGame);
+    startGame();
+</script>
+
+</body>
+</html>
